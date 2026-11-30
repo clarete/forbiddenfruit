@@ -257,6 +257,32 @@ PyTypeObject_as_types_dict = {
 }
 
 
+# Flag CPython sets on built-in types that are statically allocated
+# (int, str, dict, ...). From 3.13 on, `PyType_Modified' asserts it's
+# never called on them, see `type_modified_unlocked' in typeobject.c.
+_Py_TPFLAGS_STATIC_BUILTIN = 1 << 1
+
+
+def _type_modified(klass):
+    """Invalidate cached attribute lookups for `klass' and its subclasses
+
+    Mirrors what `PyType_Modified' does, without tripping the
+    assertion it has for static built-in types on CPython >= 3.13.
+    """
+    tyobj = PyTypeObject.from_address(id(klass))
+    if sys.version_info < (3, 13) or \
+       not (tyobj.tp_flags or 0) & _Py_TPFLAGS_STATIC_BUILTIN:
+        ctypes.pythonapi.PyType_Modified(ctypes.py_object(klass))
+        return
+    if tyobj.tp_version_tag == 0:
+        return
+    # a type's tag must be cleared after all of its subclasses' tags
+    for subclass in type.__subclasses__(klass):
+        _type_modified(subclass)
+    # 0 isn't a valid tag, so the next lookup assigns a fresh one
+    tyobj.tp_version_tag = 0
+
+
 def patchable_builtin(klass):
     refs = gc.get_referents(klass.__dict__)
     assert len(refs) == 1
@@ -420,7 +446,7 @@ def _curse_special(klass, attr, func):
             if klass not in tp_vectorcall_dict:
                 tp_vectorcall_dict[klass] = tyobj.tp_vectorcall
             tyobj.tp_vectorcall = None
-            ctypes.pythonapi.PyType_Modified(ctypes.py_object(klass))
+            _type_modified(klass)
 
 def _revert_special(klass, attr):
     tp_as_name, impl_method = override_dict[attr]
@@ -449,7 +475,7 @@ def _revert_special(klass, attr):
     if attr == '__new__' and klass in tp_vectorcall_dict:
         # restore the fast-path constructor we disabled while cursing __new__
         tyobj.tp_vectorcall = tp_vectorcall_dict.pop(klass)
-        ctypes.pythonapi.PyType_Modified(ctypes.py_object(klass))
+        _type_modified(klass)
 
 
 def curse(klass, attr, value, hide_from_dir=False):
@@ -503,7 +529,7 @@ def curse(klass, attr, value, hide_from_dir=False):
         except AttributeError:
             pass
 
-    ctypes.pythonapi.PyType_Modified(ctypes.py_object(klass))
+    _type_modified(klass)
 
     if hide_from_dir:
         __hidden_elements__[klass.__name__].append(attr)
@@ -538,7 +564,7 @@ def reverse(klass, attr):
     dikt = patchable_builtin(klass)
     del dikt[attr]
 
-    ctypes.pythonapi.PyType_Modified(ctypes.py_object(klass))
+    _type_modified(klass)
 
 
 def curses(klass, name):
