@@ -70,6 +70,28 @@ def test_reversing_a_builtin():
     assert 'stuff' not in dir(str)
 
 
+def test_cursing_a_builtin_reaches_its_subclasses():
+    # Given that I have subclasses of a built-in, one of them also built-in
+    class MyInt(int):
+        pass
+
+    # And that looking an attribute up on them already failed once, so
+    # the miss may be sitting in the type caches
+    for obj in (1, True, MyInt(3)):
+        assert not hasattr(obj, 'hot_stuff')
+
+    # When I curse the parent class
+    curse(int, 'hot_stuff', property(lambda s: 'hot'))
+
+    # Then I see the new attribute on all of them
+    assert (1).hot_stuff == True.hot_stuff == MyInt(3).hot_stuff == 'hot'
+
+    # And when I bless it, it's gone from all of them again
+    reverse(int, 'hot_stuff')
+    for obj in (1, True, MyInt(3)):
+        assert not hasattr(obj, 'hot_stuff')
+
+
 def test_dir_filtering():
     # Given that I curse the `str` built-in asking the curse to hide it from
     # the built-in `dir()` function
