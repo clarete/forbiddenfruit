@@ -29,3 +29,29 @@ jobs:
       # Makefile's silent pip reinstall since deps are installed above.
       - name: Run tests
         run: make SKIP_DEPS=1
+
+  # Release builds compile CPython's internal `assert()'s out, so poking
+  # at type internals the wrong way only crashes on a debug interpreter.
+  test-debug:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13", "3.14"]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v6
+
+      - name: Set up Python ${{ matrix.python-version }} (debug build)
+        run: |
+          uv venv -p ${{ matrix.python-version }}+debug .venv
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+
+      - name: Install dependencies
+        run: uv pip install -r development.txt
+
+      - name: Run tests
+        run: make SKIP_DEPS=1
