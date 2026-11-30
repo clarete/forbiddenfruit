@@ -70,6 +70,22 @@ def test_reversing_a_builtin():
     assert 'stuff' not in dir(str)
 
 
+def test_type_object_layout_matches_the_interpreter():
+    # Given the ctypes mirror of `PyTypeObject' forbiddenfruit pokes at
+    from forbiddenfruit import PyObject, PyTypeObject
+    import ctypes
+
+    # Then its object header has the size of the running interpreter's,
+    # which differs between regular and free-threaded builds
+    assert ctypes.sizeof(PyObject) == object.__basicsize__
+
+    # And the slots it reads line up with the real ones
+    for klass in (int, str, dict, type, ffruit.Dummy):
+        tyobj = PyTypeObject.from_address(id(klass))
+        assert tyobj.tp_basicsize == klass.__basicsize__
+        assert tyobj.tp_flags == klass.__flags__
+
+
 def test_cursing_a_builtin_reaches_its_subclasses():
     # Given that I have subclasses of a built-in, one of them also built-in
     class MyInt(int):

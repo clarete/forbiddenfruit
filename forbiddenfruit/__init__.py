@@ -182,10 +182,31 @@ class PyAsyncMethods(ctypes.Structure):
     pass
 
 
-PyObject._fields_ = [
-    ('ob_refcnt', Py_ssize_t),
-    ('ob_type', ctypes.POINTER(PyTypeObject)),
-]
+try:
+    import sysconfig
+    _Py_GIL_DISABLED = bool(sysconfig.get_config_var('Py_GIL_DISABLED'))
+except ImportError:
+    _Py_GIL_DISABLED = False
+
+
+if _Py_GIL_DISABLED:
+    # Free-threaded builds (3.13+) replace `ob_refcnt' with a split
+    # thread-local/shared reference count and a few more header fields,
+    # doubling the size of `PyObject'. See `struct _object' in object.h.
+    PyObject._fields_ = [
+        ('ob_tid', ctypes.c_size_t),
+        ('ob_flags', ctypes.c_uint16),
+        ('ob_mutex', ctypes.c_uint8),
+        ('ob_gc_bits', ctypes.c_uint8),
+        ('ob_ref_local', ctypes.c_uint32),
+        ('ob_ref_shared', Py_ssize_t),
+        ('ob_type', ctypes.POINTER(PyTypeObject)),
+    ]
+else:
+    PyObject._fields_ = [
+        ('ob_refcnt', Py_ssize_t),
+        ('ob_type', ctypes.POINTER(PyTypeObject)),
+    ]
 
 PyTypeObject._fields_ = [
     # varhead
