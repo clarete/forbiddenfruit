@@ -7,7 +7,9 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    # Pinned because `actions/setup-python' has no 3.8 and 3.9 builds for
+    # Ubuntu 26.04 (now `ubuntu-latest'). Revisit when 24.04 is retired.
+    runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
