@@ -44,11 +44,15 @@
 import os
 from setuptools import setup, find_packages, Extension
 
-if os.environ.get('FFRUIT_EXTENSION', '') == 'true':
-    ext_modules = [Extension('ffruit', sources=['tests/unit/ffruit.c'])]
-else:
-    ext_modules = []
+ext_modules = [
+    Extension(
+        'forbiddenfruit._nextslot',
+        sources=['forbiddenfruit/_nextslot.c'],
+    )
+]
 
+if os.environ.get('FFRUIT_EXTENSION', '') == 'true':
+    ext_modules.append(Extension('ffruit', sources=['tests/unit/ffruit.c']))
 
 local_file = lambda f: \
     open(os.path.join(os.path.dirname(__file__), f)).read()

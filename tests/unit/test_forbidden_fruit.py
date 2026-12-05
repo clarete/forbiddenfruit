@@ -391,11 +391,31 @@ def test_dunder_next():
     assert next(iter([1])) == 1
     def the_answer(cls):
         return 42
+
     list_iterator = type(iter([]))
     curse(list_iterator, '__next__', the_answer)
     assert next(iter([1])) == 42
     reverse(list_iterator, '__next__')
     assert next(iter([1])) == 1
+
+    class TestIterator:
+        def __next__(self):
+            return 1
+
+    assert next(TestIterator()) == 1
+    curse(TestIterator, '__next__', the_answer)
+    assert next(TestIterator()) == 42
+    reverse(TestIterator, '__next__')
+    assert next(TestIterator()) == 1
+
+    def exception(cls):
+        raise RuntimeError("error")
+    curse(TestIterator, '__next__', exception)
+    with pytest.raises(RuntimeError):
+        next(next(TestIterator()))
+    reverse(TestIterator, '__next__')
+    assert next(TestIterator()) == 1
+
 
 def test_cursed_context_manager():
     "The `cursed` context manager should curse an existing symbols in a scope"

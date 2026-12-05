@@ -39,7 +39,8 @@ install_deps:
 
 build_test_stub:
 	@python setup.py build
-	@find ./build -name '*.so' -exec mv {} tests/unit \;
+	@find ./build -path '*/forbiddenfruit/_nextslot*.so' -exec cp {} forbiddenfruit/ \;
+	@find ./build -name 'ffruit*.so' -exec cp {} tests/unit \;
 
 clean:
 	@echo "Removing garbage..."
