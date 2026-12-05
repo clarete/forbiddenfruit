@@ -48,6 +48,7 @@ import inspect
 from functools import wraps
 from collections import defaultdict
 from contextlib import contextmanager
+from . import _nextslot
 
 try:
     import __builtin__
@@ -418,6 +419,11 @@ def _curse_special(klass, attr, func):
         except NotImplementedError:
             return NotImplementedRet
 
+    if attr == '__next__':
+        _nextslot.install(klass, wrapper)
+        _type_modified(klass)
+        return
+
     tp_as_name, impl_method = override_dict[attr]
 
     # get the pointer to the correct tp_as_* structure
@@ -470,6 +476,10 @@ def _curse_special(klass, attr, func):
             _type_modified(klass)
 
 def _revert_special(klass, attr):
+    if attr == '__next__':
+        _nextslot.restore(klass)
+        _type_modified(klass)
+        return
     tp_as_name, impl_method = override_dict[attr]
     tyobj = PyTypeObject.from_address(id(klass))
     tp_as_ptr = getattr(tyobj, tp_as_name)
